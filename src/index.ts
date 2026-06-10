@@ -15,6 +15,10 @@ import { initFirebase } from "./config/firebase.js";
 import { closeRedis } from "./config/redis.js";
 import { closeRabbitMQ } from "./messaging/publisher.js";
 import { mediaRoutes } from "./routes/media.routes.js";
+import {
+  registerWithConsul,
+  deregisterFromConsul,
+} from "./services/discovery.service.js";
 
 async function main(): Promise<void> {
   // ── Firebase init ────────────────────────────────────
@@ -53,6 +57,7 @@ async function main(): Promise<void> {
   // ── Graceful shutdown ────────────────────────────────
   const shutdown = async (signal: string) => {
     app.log.info(`Received ${signal} — shutting down…`);
+    await deregisterFromConsul();
     await app.close();
     await closeRedis();
     await closeRabbitMQ();
@@ -66,6 +71,7 @@ async function main(): Promise<void> {
   try {
     await app.listen({ port: env.PORT, host: env.HOST });
     app.log.info(`media-service listening on ${env.HOST}:${env.PORT}`);
+    await registerWithConsul();
   } catch (err) {
     app.log.error(err);
     process.exit(1);
